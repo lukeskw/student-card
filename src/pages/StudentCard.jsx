@@ -57,7 +57,7 @@ export default function StudentCard() {
         <h2 className="text-white text-2xl mb-4 text-center">QRCode de validação:</h2>
         <div className="bg-[rgb(30,20,45)] rounded-2xl p-6 flex items-center justify-center">
           <img
-            src={`${import.meta.env.BASE_URL}qr_code.png`}
+            src={`${import.meta.env.BASE_URL}validation-qr.png`}
             alt="QR Code de validação"
             className="w-72 h-72 object-contain"
           />
