@@ -19,7 +19,7 @@ export default function Validation() {
         <div className="text-left leading-relaxed mb-6">
           <p><strong>Nome:</strong> Lucas Porfirio Alves</p>
           <p><strong>Instituição de ensino:</strong> UNIFOA-RJ</p>
-          <p><strong>Código de uso:</strong> McJk7C37hTTRxZCi7gHJw</p>
+          <p><strong>Código de uso:</strong> McJk7C37hTTRxZCi7aBPy</p>
         </div>
 
         <button className="w-full py-3.5 bg-[rgb(123,0,130)] text-white font-bold text-sm tracking-wider rounded cursor-pointer border-none font-[Nunito]">

@@ -44,7 +44,7 @@ export default function StudentCard() {
             <div className="flex-col md:flex items-end justify-between mt-2">
               <div className="text-xs">
                 <p className="font-semibold">CÓD. USO</p>
-                <p>McJk7C37hTTRxZCi7gHJw</p>
+                <p>McJk7C37hTTRxZCi7aBPy</p>
               </div>
               <p className="text-3xl font-bold">2026</p>
             </div>
