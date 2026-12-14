@@ -1,40 +1,46 @@
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { doc, getDoc } from 'firebase/firestore'
+import { configured, db } from '../firebase'
+import Message from '../components/Message'
+import LoadingSpinner from '../components/LoadingSpinner'
+
 export default function Validation() {
-  return (
-    <div className="min-h-screen flex items-center justify-center px-4 bg-[rgb(47,5,73)]">
-      <div className="w-full max-w-[600px] bg-[rgb(102,187,106)] text-white px-8 py-12 rounded-lg shadow-md">
-        <div className="size-16 bg-white rounded-full flex items-center justify-center mx-auto mb-4">
-          <svg viewBox="0 0 24 24" width="64" height="64" fill="none">
-            <path
-              d="M5 13l4 4L19 7"
-              stroke="rgb(102,187,106)"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </div>
-
-        <h2 className="text-center text-2xl mb-4">Carteirinha válida!</h2>
-
-        <div className="text-left leading-relaxed mb-6">
-          <p><strong>Nome:</strong> Lucas Porfirio Alves</p>
-          <p><strong>Instituição de ensino:</strong> UNIFOA-RJ</p>
-          <p><strong>Código de uso:</strong> McJk7C37hTTRxZCi7aBPy</p>
-        </div>
-
-        <button
-          type="button"
-          onClick={(event) => {
-            const button = event.currentTarget
-            button.disabled = true
-            button.textContent = 'AGUARDE...'
-            setTimeout(() => { window.location.hash = '/server-error' }, 3000 + Math.random() * 2000)
-          }}
-          className="block text-center w-full py-3.5 bg-[rgb(123,0,130)] text-white font-bold text-sm tracking-wider rounded cursor-pointer border-none font-[Nunito]"
-        >
-          BAIXAR CERTIFICADO DE ATRIBUTOS
-        </button>
+  const { code } = useParams()
+  const navigate = useNavigate()
+  const timer = useRef(null)
+  const [waiting, setWaiting] = useState(false)
+  const [state, setState] = useState({ loading: true, card: null, error: false })
+  useEffect(() => () => clearTimeout(timer.current), [])
+  useEffect(() => {
+    if (!db) return undefined
+    let active = true
+    getDoc(doc(db, 'cards', code)).then((snapshot) => { if (active) setState({ loading: false, card: snapshot.exists() ? snapshot.data() : null, error: false }) }).catch(() => { if (active) setState({ loading: false, card: null, error: true }) })
+    return () => { active = false }
+  }, [code])
+  if (!configured) return <Message>O aplicativo ainda não está configurado.</Message>
+  if (state.loading) return <LoadingSpinner />
+  if (state.error) return <Message>Não foi possível consultar esta carteirinha.</Message>
+  if (!state.card) return <Message>Carteirinha não encontrada.</Message>
+  const { card } = state
+  return <main className="min-h-screen flex items-center justify-center px-4 bg-[rgb(47,5,73)]">
+    <div className="w-full max-w-[600px] bg-[rgb(102,187,106)] text-white px-8 py-12 rounded-lg shadow-md">
+      <div className="size-16 bg-white rounded-full flex items-center justify-center mx-auto mb-4">
+        <svg viewBox="0 0 24 24" width="64" height="64" fill="none" aria-hidden="true"><path d="M5 13l4 4L19 7" stroke="rgb(102,187,106)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </div>
+      <h1 className="text-center text-2xl mb-4">Carteirinha válida!</h1>
+      <div className="text-left leading-relaxed mb-6">
+        <p><strong>Nome:</strong> {card.name}</p>
+        <p><strong>Instituição de ensino:</strong> {card.institution}</p>
+        <p><strong>Código de uso:</strong> {card.code}</p>
+      </div>
+      <button type="button" disabled={waiting} onClick={() => {
+        setWaiting(true)
+        timer.current = setTimeout(() => navigate('/server-error'), 3000 + Math.random() * 2000)
+      }} className="block text-center w-full py-3.5 bg-[rgb(123,0,130)] text-white font-bold text-sm tracking-wider rounded cursor-pointer border-none font-[Nunito] disabled:opacity-60">
+        {waiting ? 'AGUARDE...' : 'BAIXAR CERTIFICADO DE ATRIBUTOS'}
+      </button>
     </div>
-  )
+  </main>
 }
+
