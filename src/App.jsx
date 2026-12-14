@@ -1,21 +1,157 @@
-import { HashRouter, Routes, Route } from 'react-router-dom'
-import StudentCard from './pages/StudentCard'
-import Validation from './pages/Validation'
+import { useEffect, useState } from 'react'
+import { BrowserRouter, Route, Routes, useParams } from 'react-router-dom'
+import { onAuthStateChanged, signOut } from 'firebase/auth'
+import { collection, doc, getDoc, getDocs, runTransaction } from 'firebase/firestore'
+import { QRCodeSVG } from 'qrcode.react'
+import { auth, configured, db, signIn } from './firebase'
+import { makeCode } from './code'
+
+const shell = 'min-h-screen bg-[rgb(47,5,73)] px-4 py-10 text-white'
+const box = 'mx-auto w-full max-w-xl rounded-lg bg-white p-6 text-gray-900 shadow-lg'
+const button = 'rounded bg-purple-800 px-5 py-3 font-bold text-white hover:bg-purple-900 disabled:opacity-50'
+const input = 'mt-1 w-full rounded border border-gray-300 p-2 text-gray-900'
+const fields = [
+  ['email', 'E-mail Google', 'email'], ['name', 'Nome completo', 'text'],
+  ['cpf', 'CPF', 'text'], ['cnh', 'CNH', 'text'], ['birthDate', 'Data de nascimento', 'date'],
+  ['institution', 'Instituição de ensino', 'text'], ['course', 'Curso', 'text'],
+  ['level', 'Nível de ensino', 'text'], ['enrollment', 'Matrícula', 'text'],
+  ['year', 'Ano de validade', 'number'], ['photoUrl', 'URL da foto (opcional)', 'url'],
+]
+
+function useUser() {
+  const [state, setState] = useState({ loading: configured, user: null })
+  useEffect(() => {
+    if (!auth) return undefined
+    return onAuthStateChanged(auth, (user) => setState({ loading: false, user }))
+  }, [])
+  return state
+}
+
+function Login({ admin = false }) {
+  const [error, setError] = useState('')
+  async function login() {
+    setError('')
+    try { await signIn() } catch { setError('Não foi possível entrar com Google. Tente novamente.') }
+  }
+  return <main className={shell}><div className={box}>
+    <h1 className="text-2xl font-bold">{admin ? 'Acesso do administrador' : 'Acesse sua carteirinha'}</h1>
+    <p className="my-4">Entre com a conta Google cadastrada.</p>
+    {!configured ? <p role="alert">O aplicativo ainda precisa ser configurado pelo administrador.</p> : <button className={button} onClick={login}>Entrar com Google</button>}
+    {error && <p role="alert" className="mt-4 text-red-700">{error}</p>}
+  </div></main>
+}
+
+function SignOut() { return <button className="underline" onClick={() => signOut(auth)}>Sair</button> }
+function Message({ children }) { return <main className={shell}><div className={box}>{children}</div></main> }
+
+function StudentHome() {
+  const { loading, user } = useUser()
+  const [state, setState] = useState({ loading: true, student: null, error: false })
+  useEffect(() => {
+    if (!user?.email) return undefined
+    let active = true
+    getDoc(doc(db, 'students', user.email.toLowerCase())).then((snapshot) => {
+      if (active) setState({ loading: false, student: snapshot.exists() ? snapshot.data() : null, error: false, uid: user.uid })
+    }).catch(() => { if (active) setState({ loading: false, student: null, error: true, uid: user.uid }) })
+    return () => { active = false }
+  }, [user])
+  if (loading) return <Message>Carregando...</Message>
+  if (!user) return <Login />
+  if (state.loading || state.uid !== user.uid) return <Message>Carregando sua carteirinha...</Message>
+  if (state.error) return <Message>Não foi possível carregar a carteirinha. <SignOut /></Message>
+  if (!state.student) return <Message>Nenhuma carteirinha cadastrada para esta conta. Entre em contato com o administrador. <SignOut /></Message>
+  return <StudentCard student={state.student} />
+}
+
+function StudentCard({ student: s }) {
+  const validationUrl = `${window.location.origin}/validation/${encodeURIComponent(s.code)}`
+  return <main className={`${shell} flex flex-col items-center`}>
+    <div className="mb-6 self-end"><SignOut /></div>
+    <img src="/clube-do-estudante-hd.png" alt="Clube do Estudante" className="mb-10 w-48" />
+    <div className="mb-10 flex w-full max-w-[600px] flex-col gap-3 overflow-hidden rounded-sm bg-[rgb(0,167,181)] px-8 py-6" style={{ backgroundImage: 'url(/card-waves.svg)' }}>
+      <div className="flex items-center justify-between"><div className="flex items-center gap-1"><p className="text-2xl font-black">SNE</p><p className="text-[9px] leading-tight">Sociedade<br />Nacional dos<br />Estudantes</p></div><img src="/clube_do_estudante_white_logo.png" alt="Clube do Estudante" className="w-28" /></div>
+      <div className="flex items-center gap-5 sm:gap-12">
+        {s.photoUrl && <img src={s.photoUrl} alt="Foto do estudante" className="h-36 w-28 shrink-0 rounded object-cover" />}
+        <div className="min-w-0 text-xs leading-snug"><p className="text-sm font-semibold">{s.name}</p><p>CPF: {s.cpf}</p><p>CNH: {s.cnh}</p><p>DATA NASC.: {s.birthDate}</p><p>{s.institution}</p><p>{s.course}</p><p>{s.level}</p><p>MATRÍCULA: {s.enrollment}</p><p className="mt-2 font-semibold">CÓD. USO</p><p className="break-all">{s.code}</p><p className="mt-2 text-3xl font-bold">{s.year}</p></div>
+      </div>
+    </div>
+    <h2 className="mb-4 text-2xl">QRCode de validação:</h2><div className="rounded-2xl bg-[rgb(30,20,45)] p-6"><QRCodeSVG value={validationUrl} size={288} marginSize={2} title="Código de validação" /></div>
+  </main>
+}
+
+function Admin() {
+  const { loading, user } = useUser()
+  const [admin, setAdmin] = useState(null)
+  const [students, setStudents] = useState([])
+  const [message, setMessage] = useState('')
+  const [saving, setSaving] = useState(false)
+  useEffect(() => {
+    if (!user) return undefined
+    let active = true
+    getDoc(doc(db, 'admins', user.uid)).then(async (snapshot) => {
+      if (!active) return
+      if (!snapshot.exists()) { setAdmin({ uid: user.uid, allowed: false }); return }
+      setAdmin({ uid: user.uid, allowed: true })
+      const list = await getDocs(collection(db, 'students'))
+      if (active) setStudents(list.docs.map((item) => item.data()))
+    }).catch(() => { if (active) { setAdmin({ uid: user.uid, allowed: false }); setMessage('Não foi possível verificar o acesso.') } })
+    return () => { active = false }
+  }, [user])
+  async function createStudent(event) {
+    event.preventDefault(); setSaving(true); setMessage('')
+    const form = event.currentTarget
+    const values = Object.fromEntries(new FormData(form).entries())
+    values.email = values.email.trim().toLowerCase()
+    values.code = makeCode()
+    try {
+      await runTransaction(db, async (transaction) => {
+        const studentRef = doc(db, 'students', values.email)
+        const cardRef = doc(db, 'cards', values.code)
+        const existingStudent = await transaction.get(studentRef)
+        const existingCard = await transaction.get(cardRef)
+        if (existingStudent.exists()) throw new Error('Já existe uma carteirinha para este e-mail.')
+        if (existingCard.exists()) throw new Error('Não foi possível gerar o código. Tente novamente.')
+        transaction.set(studentRef, values)
+        transaction.set(cardRef, { name: values.name, institution: values.institution, year: values.year, code: values.code })
+      })
+      setStudents((current) => [...current, values]); form.reset(); setMessage('Carteirinha cadastrada com sucesso.')
+    } catch (error) { setMessage(error.message || 'Não foi possível salvar. Tente novamente.') }
+    finally { setSaving(false) }
+  }
+  if (loading) return <Message>Carregando...</Message>
+  if (!user) return <Login admin />
+  if (admin?.uid !== user.uid) return <Message>Verificando acesso...</Message>
+  if (!admin.allowed) return <Message>Acesso restrito a administradores. {message} <SignOut /></Message>
+  return <main className={shell}><div className={box}>
+    <div className="flex justify-between gap-4"><h1 className="text-2xl font-bold">Administração</h1><SignOut /></div>
+    <h2 className="mt-6 text-xl font-bold">Nova carteirinha</h2>
+    <form onSubmit={createStudent} className="mt-4 grid gap-4 sm:grid-cols-2">
+      {fields.map(([name, label, type]) => <label key={name} className="text-sm font-semibold">{label}<input name={name} type={type} className={input} required={name !== 'photoUrl' && name !== 'cnh'} min={name === 'year' ? '2020' : undefined} max={name === 'year' ? '2100' : undefined} /></label>)}
+      <button className={`${button} sm:col-span-2`} disabled={saving}>{saving ? 'Salvando...' : 'Cadastrar estudante'}</button>
+    </form>
+    {message && <p role="status" className="mt-4">{message}</p>}
+    <h2 className="mt-8 text-xl font-bold">Estudantes cadastrados</h2>
+    <ul className="mt-3 divide-y">{students.map((s) => <li className="py-2" key={s.email}><strong>{s.name}</strong><br /><span className="text-sm">{s.email} · {s.code}</span></li>)}</ul>
+  </div></main>
+}
+
+function Validation() {
+  const { code } = useParams()
+  const [state, setState] = useState({ loading: true, card: null, error: false })
+  useEffect(() => {
+    if (!db) return undefined
+    let active = true
+    getDoc(doc(db, 'cards', code)).then((snapshot) => { if (active) setState({ loading: false, card: snapshot.exists() ? snapshot.data() : null, error: false }) }).catch(() => { if (active) setState({ loading: false, card: null, error: true }) })
+    return () => { active = false }
+  }, [code])
+  if (!configured) return <Message>O aplicativo ainda não está configurado.</Message>
+  if (state.loading) return <Message>Consultando...</Message>
+  if (state.error) return <Message>Não foi possível consultar esta carteirinha.</Message>
+  if (!state.card) return <Message>Carteirinha não encontrada.</Message>
+  const { card } = state
+  return <Message><h1 className="text-2xl font-bold">Carteirinha encontrada</h1><p className="mt-4"><strong>Nome:</strong> {card.name}</p><p><strong>Instituição:</strong> {card.institution}</p><p><strong>Ano:</strong> {card.year}</p><p><strong>Código:</strong> {card.code}</p></Message>
+}
 
 export default function App() {
-  return (
-    <HashRouter>
-      <Routes>
-        <Route path="/" element={<StudentCard />} />
-        <Route path="/validation" element={<Validation />} />
-        <Route path="/server-error" element={
-          <main className="min-h-screen flex flex-col items-center justify-center px-4 bg-white text-gray-800 text-center">
-            <h1 className="text-5xl font-bold mb-4">500</h1>
-            <p className="text-xl">Erro interno do servidor</p>
-            <p className="mt-2">Ocorreu um problema no servidor. Tente novamente mais tarde.</p>
-          </main>
-        } />
-      </Routes>
-    </HashRouter>
-  )
+  return <BrowserRouter><Routes><Route path="/" element={<StudentHome />} /><Route path="/admin" element={<Admin />} /><Route path="/validation/:code" element={<Validation />} /><Route path="*" element={<Message>Página não encontrada.</Message>} /></Routes></BrowserRouter>
 }
