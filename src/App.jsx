@@ -266,7 +266,7 @@ function Validation() {
       <div className="size-16 bg-white rounded-full flex items-center justify-center mx-auto mb-4">
         <svg viewBox="0 0 24 24" width="64" height="64" fill="none" aria-hidden="true"><path d="M5 13l4 4L19 7" stroke="rgb(102,187,106)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </div>
-      <h1 className="text-center text-2xl mb-4">Carteirinha encontrada!</h1>
+      <h1 className="text-center text-2xl mb-4">Carteirinha válida!</h1>
       <div className="text-left leading-relaxed mb-6">
         <p><strong>Nome:</strong> {card.name}</p>
         <p><strong>Instituição de ensino:</strong> {card.institution}</p>
