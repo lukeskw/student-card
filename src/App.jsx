@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { BrowserRouter, Route, Routes, useParams } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { BrowserRouter, Route, Routes, useNavigate, useParams } from 'react-router-dom'
 import { onAuthStateChanged, signOut } from 'firebase/auth'
 import { collection, doc, getDoc, getDocs, runTransaction } from 'firebase/firestore'
 import { QRCodeSVG } from 'qrcode.react'
@@ -245,7 +245,11 @@ function Admin() {
 
 function Validation() {
   const { code } = useParams()
+  const navigate = useNavigate()
+  const timer = useRef(null)
+  const [waiting, setWaiting] = useState(false)
   const [state, setState] = useState({ loading: true, card: null, error: false })
+  useEffect(() => () => clearTimeout(timer.current), [])
   useEffect(() => {
     if (!db) return undefined
     let active = true
@@ -257,9 +261,27 @@ function Validation() {
   if (state.error) return <Message>Não foi possível consultar esta carteirinha.</Message>
   if (!state.card) return <Message>Carteirinha não encontrada.</Message>
   const { card } = state
-  return <Message><h1 className="text-2xl font-bold">Carteirinha encontrada</h1><p className="mt-4"><strong>Nome:</strong> {card.name}</p><p><strong>Instituição:</strong> {card.institution}</p><p><strong>Ano:</strong> {card.year}</p><p><strong>Código:</strong> {card.code}</p></Message>
+  return <main className="min-h-screen flex items-center justify-center px-4 bg-[rgb(47,5,73)]">
+    <div className="w-full max-w-[600px] bg-[rgb(102,187,106)] text-white px-8 py-12 rounded-lg shadow-md">
+      <div className="size-16 bg-white rounded-full flex items-center justify-center mx-auto mb-4">
+        <svg viewBox="0 0 24 24" width="64" height="64" fill="none" aria-hidden="true"><path d="M5 13l4 4L19 7" stroke="rgb(102,187,106)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      </div>
+      <h1 className="text-center text-2xl mb-4">Carteirinha encontrada!</h1>
+      <div className="text-left leading-relaxed mb-6">
+        <p><strong>Nome:</strong> {card.name}</p>
+        <p><strong>Instituição de ensino:</strong> {card.institution}</p>
+        <p><strong>Código de uso:</strong> {card.code}</p>
+      </div>
+      <button type="button" disabled={waiting} onClick={() => {
+        setWaiting(true)
+        timer.current = setTimeout(() => navigate('/server-error'), 3000 + Math.random() * 2000)
+      }} className="block text-center w-full py-3.5 bg-[rgb(123,0,130)] text-white font-bold text-sm tracking-wider rounded cursor-pointer border-none font-[Nunito] disabled:opacity-60">
+        {waiting ? 'AGUARDE...' : 'BAIXAR CERTIFICADO DE ATRIBUTOS'}
+      </button>
+    </div>
+  </main>
 }
 
 export default function App() {
-  return <BrowserRouter><Routes><Route path="/" element={<StudentHome />} /><Route path="/admin" element={<Admin />} /><Route path="/validation/:code" element={<Validation />} /><Route path="*" element={<Message>Página não encontrada.</Message>} /></Routes></BrowserRouter>
+  return <BrowserRouter><Routes><Route path="/" element={<StudentHome />} /><Route path="/admin" element={<Admin />} /><Route path="/validation/:code" element={<Validation />} /><Route path="/server-error" element={<main className="min-h-screen flex flex-col items-center justify-center px-4 bg-white text-gray-800 text-center"><h1 className="text-5xl font-bold mb-4">500</h1><p className="text-xl">Erro interno do servidor</p><p className="mt-2">Ocorreu um problema no servidor. Tente novamente mais tarde.</p></main>} /><Route path="*" element={<Message>Página não encontrada.</Message>} /></Routes></BrowserRouter>
 }
