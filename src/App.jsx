@@ -6,6 +6,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import { auth, configured, db, signIn } from './firebase'
 import { makeCode } from './code'
 import { checkExistingCpfs, normalizeCpf } from './identity'
+import { preparePhoto } from './photo'
 
 const shell = 'min-h-screen bg-[rgb(47,5,73)] px-4 py-10 text-white'
 const box = 'mx-auto w-full max-w-xl rounded-lg bg-white p-6 text-gray-900 shadow-lg'
@@ -16,7 +17,7 @@ const fields = [
   ['cpf', 'CPF', 'text'], ['cnh', 'CNH', 'text'], ['birthDate', 'Data de nascimento', 'date'],
   ['institution', 'Instituição de ensino', 'text'], ['course', 'Curso', 'text'],
   ['level', 'Nível de ensino', 'text'], ['enrollment', 'Matrícula', 'text'],
-  ['year', 'Ano de validade', 'number'], ['photoUrl', 'URL da foto (opcional)', 'url'],
+  ['year', 'Ano de validade', 'number'],
 ]
 
 function useUser() {
@@ -65,14 +66,14 @@ function StudentHome() {
 }
 
 function StudentCard({ student: s }) {
-  const validationUrl = `${window.location.origin}/validation/${encodeURIComponent(s.code)}`
+  const validationUrl = `${window.location.origin}/validation/${encodeURIComponent(s.validationId || s.code)}`
   return <main className={`${shell} flex flex-col items-center`}>
     <div className="mb-6 self-end"><SignOut /></div>
     <img src="/clube-do-estudante-hd.png" alt="Clube do Estudante" className="mb-10 w-48" />
     <div className="mb-10 flex w-full max-w-[600px] flex-col gap-3 overflow-hidden rounded-sm bg-[rgb(0,167,181)] px-8 py-6" style={{ backgroundImage: 'url(/card-waves.svg)' }}>
       <div className="flex items-center justify-between"><div className="flex items-center gap-1"><p className="text-2xl font-black">SNE</p><p className="text-[9px] leading-tight">Sociedade<br />Nacional dos<br />Estudantes</p></div><img src="/clube_do_estudante_white_logo.png" alt="Clube do Estudante" className="w-28" /></div>
       <div className="flex items-center gap-5 sm:gap-12">
-        {s.photoUrl && <img src={s.photoUrl} alt="Foto do estudante" className="h-36 w-28 shrink-0 rounded object-cover" />}
+        {(s.photoData || s.photoUrl) && <img src={s.photoData || s.photoUrl} alt="Foto do estudante" className="h-36 w-28 shrink-0 rounded object-cover" />}
         <div className="min-w-0 text-xs leading-snug"><p className="text-sm font-semibold">{s.name}</p><p>CPF: {s.cpf}</p><p>CNH: {s.cnh}</p><p>DATA NASC.: {s.birthDate}</p><p>{s.institution}</p><p>{s.course}</p><p>{s.level}</p><p>MATRÍCULA: {s.enrollment}</p><p className="mt-2 font-semibold">CÓD. USO</p><p className="break-all">{s.code}</p><p className="mt-2 text-3xl font-bold">{s.year}</p></div>
       </div>
     </div>
@@ -130,7 +131,10 @@ function Admin() {
   async function createStudent(event) {
     event.preventDefault(); setSaving(true); setMessage('')
     const form = event.currentTarget
-    const values = Object.fromEntries(new FormData(form).entries())
+    const formData = new FormData(form)
+    const photo = formData.get('photo')
+    formData.delete('photo')
+    const values = Object.fromEntries(formData.entries())
     values.email = values.email.trim().toLowerCase()
     values.cpfKey = normalizeCpf(values.cpf)
     if (values.cpfKey.length !== 11) {
@@ -138,10 +142,12 @@ function Admin() {
     }
     values.cpf = values.cpfKey
     values.code = makeCode()
+    values.validationId = crypto.randomUUID()
     try {
+      values.photoData = await preparePhoto(photo)
       await runTransaction(db, async (transaction) => {
         const studentRef = doc(db, 'students', values.email)
-        const cardRef = doc(db, 'cards', values.code)
+        const cardRef = doc(db, 'cards', values.validationId)
         const cpfRef = doc(db, 'cpfIndex', values.cpfKey)
         const existingStudent = await transaction.get(studentRef)
         const existingCard = await transaction.get(cardRef)
@@ -167,6 +173,7 @@ function Admin() {
     <h2 className="mt-6 text-xl font-bold">Nova carteirinha</h2>
     <form onSubmit={createStudent} className="mt-4 grid gap-4 sm:grid-cols-2">
       {fields.map(([name, label, type]) => <label key={name} className="text-sm font-semibold">{label}<input name={name} type={type} className={input} required={name !== 'photoUrl' && name !== 'cnh'} min={name === 'year' ? '2020' : undefined} max={name === 'year' ? '2100' : undefined} /></label>)}
+      <label className="text-sm font-semibold">Foto (opcional)<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" className={input} /><span className="mt-1 block font-normal">JPEG, PNG ou WebP; até 8 MB.</span></label>
       <button className={`${button} sm:col-span-2`} disabled={saving || indexState !== 'ready'}>{saving ? 'Salvando...' : 'Cadastrar estudante'}</button>
     </form>
     {message && <p role="status" className="mt-4">{message}</p>}

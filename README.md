@@ -10,9 +10,9 @@ React app with Google sign-in, Firestore student records and an administrator sc
 4. Copy `.env.example` to `.env.local` and fill in the Firebase web config fields. Never put service account keys or other privileged credentials in Vite environment variables. Run `npm install` and `npm run dev`.
 5. Sign in with the Google account that will be administrator. In Firebase Authentication → Users, copy its UID. In the Firestore console, create a document in collection `admins` with that UID as its document ID. The document may contain a field such as `role: "admin"`. Only a trusted Firebase project administrator should create these documents.
 6. Open `/admin` and sign in with that Google account. Add a student using the same Google email they will use to sign in. Each email can currently have one card; records cannot currently be edited or removed through the app.
-7. The student signs in at `/`. Their QR code opens `/validation/<code>`, a public lookup showing only the card's name, institution, year and usage code. This is a lookup in this application, not independent verification of enrollment or official student status.
+7. The student signs in at `/`. Their QR code opens `/validation/<uuid>`, a public lookup showing only the card's name, institution, year and usage code. Existing cards continue using their original code in the URL. This is a public card lookup, not a login mechanism or independent verification of enrollment or official student status.
 
-The optional photo field is a URL: anyone who can access that URL may be able to view the photo. Use an appropriately access-controlled image service for sensitive images; this version does not upload images.
+Admins can optionally select a JPEG, PNG or WebP photo of up to 8 MB. The browser resizes and compresses it to a JPEG data URL of at most 180,000 characters in the student's private Firestore record. Firestore security rules restrict the full record, including the photo, to that student and administrators. Existing records using a photo URL still display it; those URLs retain their own access rules. Publish the latest Firestore rules before creating cards with photos.
 
 ### Existing records and duplicate protection
 

@@ -18,6 +18,10 @@ service cloud.firestore {
         && request.resource.data.email == email
         && request.resource.data.cpfKey.matches('^[0-9]{11}$')
         && request.resource.data.cpf == request.resource.data.cpfKey
+        && (!('photoData' in request.resource.data)
+          || (request.resource.data.photoData is string
+            && request.resource.data.photoData.size() <= 180000
+            && (request.resource.data.photoData == '' || request.resource.data.photoData.matches('^data:image/jpeg;base64,.*$'))))
         && !exists(/databases/$(database)/documents/cpfIndex/$(request.resource.data.cpfKey))
         && getAfter(/databases/$(database)/documents/cpfIndex/$(request.resource.data.cpfKey)).data.email == email;
       allow update: if isAdmin()
@@ -37,7 +41,8 @@ service cloud.firestore {
     match /cards/{code} {
       allow get: if true;
       allow list: if isAdmin();
-      allow create: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['name', 'institution', 'year', 'code']);
       allow update, delete: if false;
     }
   }
