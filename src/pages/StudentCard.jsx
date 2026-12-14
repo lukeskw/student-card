@@ -2,7 +2,7 @@ export default function StudentCard() {
   return (
     <div className="min-h-screen flex flex-col items-center justify-start px-4 py-10 bg-[rgb(47,5,73)]">
       <img
-        src={`${import.meta.env.BASE_URL}clube_do_estudante_logo.png`}
+        src={`${import.meta.env.BASE_URL}clube-do-estudante-hd.png`}
         alt="Clube do Estudante"
         className="w-48 mb-10"
       />
