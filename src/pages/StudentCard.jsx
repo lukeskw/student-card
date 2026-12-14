@@ -8,7 +8,7 @@ export default function StudentCard() {
       />
 
       {/* Card */}
-      <div className="w-full max-w-[600px] overflow-hidden bg-[rgb(0,167,181)] text-white px-8 py-6 mb-10 flex flex-col gap-1">
+      <div className="w-full max-w-[600px] overflow-hidden bg-[rgb(0,167,181)] text-white px-8 py-6 mb-10 flex flex-col gap-1" style={{ backgroundImage: `url(${import.meta.env.BASE_URL}card-waves.svg)` }}>
         {/* Header: SNE left, logo right */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1">
