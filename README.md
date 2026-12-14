@@ -14,6 +14,8 @@ React app with Google sign-in, Firestore student records and an administrator sc
 
 Admins can optionally select a JPEG, PNG or WebP photo of up to 8 MB. The browser resizes and compresses it to a JPEG data URL of at most 180,000 characters in the student's private Firestore record. Firestore security rules restrict the full record, including the photo, to that student and administrators. Existing records using a photo URL still display it; those URLs retain their own access rules. Publish the latest Firestore rules before creating cards with photos.
 
+Firestore uses a persistent browser cache. Records read on a device, including student details and photos viewed by an administrator, may remain there after sign-out. Use trusted devices and clear browser site data when appropriate. Cached data may be stale while offline; the QR lookup does not prove current enrollment. Caching Firestore data alone does not make the site itself available offline: the app must already be loaded or its assets available in the browser cache.
+
 ### Existing records and duplicate protection
 
 Publish the current `firestore.rules` before using this version. The application stores student documents by normalized email and maintains a `cpfIndex` document keyed by the 11 CPF digits. Student and CPF index documents are created in one transaction. Once existing students are indexed, new records with the same email or CPF are rejected even when multiple administrators submit concurrently. Only administrators can read the CPF index.
