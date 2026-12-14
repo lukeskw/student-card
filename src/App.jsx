@@ -197,6 +197,32 @@ function Admin() {
     } catch (error) { setMessage(error.message || 'Não foi possível salvar. Tente novamente.') }
     finally { setSaving(false) }
   }
+  async function deleteStudent(student) {
+    if (!window.confirm(`Excluir a carteirinha de ${student.name}? Esta ação não pode ser desfeita.`)) return
+    setSaving(true); setMessage('')
+    try {
+      await runTransaction(db, async (transaction) => {
+        const studentRef = doc(db, 'students', student.email)
+        const snapshot = await transaction.get(studentRef)
+        if (!snapshot.exists()) throw new Error('Este cadastro não existe mais.')
+        const current = snapshot.data()
+        if ((current.version || '') !== (student.version || '')) throw new Error('Este cadastro foi alterado. Atualize a página antes de excluir.')
+        if (!current.cpfKey) throw new Error('Sincronize os CPFs antes de excluir.')
+        const cpfRef = doc(db, 'cpfIndex', current.cpfKey)
+        const cardRef = doc(db, 'cards', current.validationId || current.code)
+        const cpfIndex = await transaction.get(cpfRef)
+        const card = await transaction.get(cardRef)
+        if (!cpfIndex.exists() || cpfIndex.data().email !== student.email) throw new Error('Índice de CPF inconsistente. Verifique os cadastros.')
+        transaction.delete(studentRef)
+        transaction.delete(cpfRef)
+        if (card.exists()) transaction.delete(cardRef)
+      })
+      setStudents((current) => current.filter((item) => item.email !== student.email))
+      if (editing?.email === student.email) setEditing(null)
+      setMessage('Carteirinha excluída com sucesso.')
+    } catch (error) { setMessage(error.message || 'Não foi possível excluir o cadastro.') }
+    finally { setSaving(false) }
+  }
   if (loading) return <Message>Carregando...</Message>
   if (!user) return <Login admin />
   if (admin?.uid !== user.uid) return <Message>Verificando acesso...</Message>
@@ -207,13 +233,13 @@ function Admin() {
     <h2 className="mt-6 text-xl font-bold">{editing ? 'Editar carteirinha' : 'Nova carteirinha'}</h2>
     <form key={editing?.email || 'new'} onSubmit={saveStudent} className="mt-4 grid gap-4 sm:grid-cols-2">
       {fields.map(([name, label, type]) => <label key={name} className="text-sm font-semibold">{label}<input name={name} type={type} className={input} defaultValue={editing?.[name] || ''} readOnly={name === 'email' && !!editing} required={name !== 'cnh'} min={name === 'year' ? '2020' : undefined} max={name === 'year' ? '2100' : undefined} />{name === 'email' && editing && <span className="mt-1 block font-normal">O e-mail de acesso não pode ser alterado.</span>}</label>)}
-      <label className="text-sm font-semibold">{editing ? 'Substituir foto (opcional)' : 'Foto (opcional)'}<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" className={input} /><span className="mt-1 block font-normal">JPEG, PNG ou WebP; até 8 MB.</span></label>
+      <label className="text-sm font-semibold">{editing ? 'Substituir foto (opcional)' : 'Foto (opcional)'}{editing && (editing.photoData || editing.photoUrl) && <img src={editing.photoData || editing.photoUrl} alt="Foto atual do estudante" className="mt-2 h-36 w-28 rounded object-cover" />}<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" className={input} /><span className="mt-1 block font-normal">{editing ? 'Deixe em branco para manter a foto atual. ' : ''}JPEG, PNG ou WebP; até 8 MB.</span></label>
       <button className={`${button} sm:col-span-2`} disabled={saving || indexState !== 'ready'}>{saving ? 'Salvando...' : editing ? 'Salvar alterações' : 'Cadastrar estudante'}</button>
       {editing && <button type="button" className="underline sm:col-span-2" disabled={saving} onClick={() => { setEditing(null); setMessage('') }}>Cancelar edição</button>}
     </form>
     {message && <p role="status" className="mt-4">{message}</p>}
     <h2 className="mt-8 text-xl font-bold">Estudantes cadastrados</h2>
-    <ul className="mt-3 divide-y">{students.map((s) => <li className="flex items-center justify-between gap-4 py-2" key={s.email}><div className="min-w-0"><strong>{s.name}</strong><br /><span className="break-all text-sm">{s.email} · {s.code}</span></div><button type="button" disabled={saving || indexState !== 'ready'} aria-label={`Editar ${s.name}`} title="Editar" className="rounded p-2 text-purple-800 hover:bg-purple-100 disabled:opacity-50" onClick={() => { setEditing(s); setMessage(''); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg></button></li>)}</ul>
+    <ul className="mt-3 divide-y">{students.map((s) => <li className="flex items-center justify-between gap-4 py-2" key={s.email}><div className="min-w-0"><strong>{s.name}</strong><br /><span className="break-all text-sm">{s.email} · {s.code}</span></div><div className="flex shrink-0"><button type="button" disabled={saving || indexState !== 'ready'} aria-label={`Editar ${s.name}`} title="Editar" className="rounded p-2 text-purple-800 hover:bg-purple-100 disabled:opacity-50" onClick={() => { setEditing(s); setMessage(''); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg></button><button type="button" disabled={saving || indexState !== 'ready'} aria-label={`Excluir ${s.name}`} title="Excluir" className="rounded p-2 text-red-700 hover:bg-red-100 disabled:opacity-50" onClick={() => deleteStudent(s)}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 4v6m4-6v6"/></svg></button></div></li>)}</ul>
   </div></main>
 }
 

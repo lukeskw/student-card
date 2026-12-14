@@ -42,7 +42,9 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/cpfIndex/$(request.resource.data.cpfKey)).data.email == email
         && (resource.data.cpfKey == request.resource.data.cpfKey
           || !existsAfter(/databases/$(database)/documents/cpfIndex/$(resource.data.cpfKey)));
-      allow delete: if false;
+      allow delete: if isAdmin() && ('cpfKey' in resource.data)
+        && !existsAfter(/databases/$(database)/documents/cpfIndex/$(resource.data.cpfKey))
+        && !existsAfter(/databases/$(database)/documents/cards/$(resource.data.get('validationId', resource.data.code)));
     }
     match /cpfIndex/{cpf} {
       allow read: if isAdmin();
@@ -51,14 +53,15 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/students/$(request.resource.data.email)).data.cpfKey == cpf;
       allow update: if false;
       allow delete: if isAdmin()
-        && getAfter(/databases/$(database)/documents/students/$(resource.data.email)).data.cpfKey != cpf;
+        && (!existsAfter(/databases/$(database)/documents/students/$(resource.data.email))
+          || getAfter(/databases/$(database)/documents/students/$(resource.data.email)).data.cpfKey != cpf);
     }
     match /cards/{code} {
       allow get: if true;
       allow list: if isAdmin();
       allow create, update: if isAdmin()
         && request.resource.data.keys().hasOnly(['name', 'institution', 'year', 'code']);
-      allow delete: if false;
+      allow delete: if isAdmin();
     }
   }
 }
