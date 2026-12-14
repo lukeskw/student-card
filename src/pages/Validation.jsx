@@ -22,7 +22,16 @@ export default function Validation() {
           <p><strong>Código de uso:</strong> McJk7C37hTTRxZCi7aBPy</p>
         </div>
 
-        <button className="w-full py-3.5 bg-[rgb(123,0,130)] text-white font-bold text-sm tracking-wider rounded cursor-pointer border-none font-[Nunito]">
+        <button
+          type="button"
+          onClick={(event) => {
+            const button = event.currentTarget
+            button.disabled = true
+            button.textContent = 'AGUARDE...'
+            setTimeout(() => { window.location.hash = '/server-error' }, 3000 + Math.random() * 2000)
+          }}
+          className="block text-center w-full py-3.5 bg-[rgb(123,0,130)] text-white font-bold text-sm tracking-wider rounded cursor-pointer border-none font-[Nunito]"
+        >
           BAIXAR CERTIFICADO DE ATRIBUTOS
         </button>
       </div>
