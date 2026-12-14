@@ -5,6 +5,7 @@ import { collection, doc, getDoc, getDocs, runTransaction } from 'firebase/fires
 import { QRCodeSVG } from 'qrcode.react'
 import { auth, configured, db, signIn } from './firebase'
 import { makeCode } from './code'
+import { checkExistingCpfs, normalizeCpf } from './identity'
 
 const shell = 'min-h-screen bg-[rgb(47,5,73)] px-4 py-10 text-white'
 const box = 'mx-auto w-full max-w-xl rounded-lg bg-white p-6 text-gray-900 shadow-lg'
@@ -85,6 +86,7 @@ function Admin() {
   const [students, setStudents] = useState([])
   const [message, setMessage] = useState('')
   const [saving, setSaving] = useState(false)
+  const [indexState, setIndexState] = useState('loading')
   useEffect(() => {
     if (!user) return undefined
     let active = true
@@ -93,25 +95,62 @@ function Admin() {
       if (!snapshot.exists()) { setAdmin({ uid: user.uid, allowed: false }); return }
       setAdmin({ uid: user.uid, allowed: true })
       const list = await getDocs(collection(db, 'students'))
-      if (active) setStudents(list.docs.map((item) => item.data()))
+      if (active) {
+        const entries = list.docs.map((item) => item.data())
+        setStudents(entries)
+        setIndexState(entries.some((student) => !student.cpfKey) ? 'migration' : 'ready')
+      }
     }).catch(() => { if (active) { setAdmin({ uid: user.uid, allowed: false }); setMessage('Não foi possível verificar o acesso.') } })
     return () => { active = false }
   }, [user])
+  async function migrateIndex() {
+    setSaving(true); setMessage('')
+    try {
+      const list = await getDocs(collection(db, 'students'))
+      const records = list.docs.map((item) => ({ id: item.id, ...item.data() }))
+      checkExistingCpfs(records)
+      for (const student of records.filter((item) => !item.cpfKey)) {
+        const cpf = normalizeCpf(student.cpf)
+        await runTransaction(db, async (transaction) => {
+          const studentRef = doc(db, 'students', student.id)
+          const indexRef = doc(db, 'cpfIndex', cpf)
+          const current = await transaction.get(studentRef)
+          const index = await transaction.get(indexRef)
+          if (current.data()?.cpfKey === cpf && index.data()?.email === student.id) return
+          if (index.exists()) throw new Error('Este CPF já está associado a outro cadastro.')
+          if (!current.exists() || current.data().cpfKey) throw new Error('Um cadastro mudou durante a sincronização. Atualize a página e tente novamente.')
+          transaction.update(studentRef, { cpfKey: cpf })
+          transaction.set(indexRef, { email: student.id })
+        })
+      }
+      setIndexState('ready'); setMessage('Índice de CPFs sincronizado.')
+    } catch (error) { setMessage(error.message || 'Não foi possível sincronizar os CPFs.') }
+    finally { setSaving(false) }
+  }
   async function createStudent(event) {
     event.preventDefault(); setSaving(true); setMessage('')
     const form = event.currentTarget
     const values = Object.fromEntries(new FormData(form).entries())
     values.email = values.email.trim().toLowerCase()
+    values.cpfKey = normalizeCpf(values.cpf)
+    if (values.cpfKey.length !== 11) {
+      setMessage('Informe um CPF com 11 dígitos.'); setSaving(false); return
+    }
+    values.cpf = values.cpfKey
     values.code = makeCode()
     try {
       await runTransaction(db, async (transaction) => {
         const studentRef = doc(db, 'students', values.email)
         const cardRef = doc(db, 'cards', values.code)
+        const cpfRef = doc(db, 'cpfIndex', values.cpfKey)
         const existingStudent = await transaction.get(studentRef)
         const existingCard = await transaction.get(cardRef)
+        const existingCpf = await transaction.get(cpfRef)
         if (existingStudent.exists()) throw new Error('Já existe uma carteirinha para este e-mail.')
+        if (existingCpf.exists()) throw new Error('Já existe uma carteirinha para este CPF.')
         if (existingCard.exists()) throw new Error('Não foi possível gerar o código. Tente novamente.')
         transaction.set(studentRef, values)
+        transaction.set(cpfRef, { email: values.email })
         transaction.set(cardRef, { name: values.name, institution: values.institution, year: values.year, code: values.code })
       })
       setStudents((current) => [...current, values]); form.reset(); setMessage('Carteirinha cadastrada com sucesso.')
@@ -124,10 +163,11 @@ function Admin() {
   if (!admin.allowed) return <Message>Acesso restrito a administradores. {message} <SignOut /></Message>
   return <main className={shell}><div className={box}>
     <div className="flex justify-between gap-4"><h1 className="text-2xl font-bold">Administração</h1><SignOut /></div>
+    {indexState === 'migration' && <div className="mt-4 rounded bg-yellow-100 p-4"><p>Os cadastros existentes precisam ser sincronizados antes de adicionar novos estudantes.</p><button type="button" className={`${button} mt-3`} disabled={saving} onClick={migrateIndex}>Sincronizar CPFs</button></div>}
     <h2 className="mt-6 text-xl font-bold">Nova carteirinha</h2>
     <form onSubmit={createStudent} className="mt-4 grid gap-4 sm:grid-cols-2">
       {fields.map(([name, label, type]) => <label key={name} className="text-sm font-semibold">{label}<input name={name} type={type} className={input} required={name !== 'photoUrl' && name !== 'cnh'} min={name === 'year' ? '2020' : undefined} max={name === 'year' ? '2100' : undefined} /></label>)}
-      <button className={`${button} sm:col-span-2`} disabled={saving}>{saving ? 'Salvando...' : 'Cadastrar estudante'}</button>
+      <button className={`${button} sm:col-span-2`} disabled={saving || indexState !== 'ready'}>{saving ? 'Salvando...' : 'Cadastrar estudante'}</button>
     </form>
     {message && <p role="status" className="mt-4">{message}</p>}
     <h2 className="mt-8 text-xl font-bold">Estudantes cadastrados</h2>

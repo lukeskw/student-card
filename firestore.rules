@@ -14,7 +14,24 @@ service cloud.firestore {
     match /students/{email} {
       allow get: if isAdmin() || (signedIn() && request.auth.token.email == email);
       allow list: if isAdmin();
-      allow create: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.email == email
+        && request.resource.data.cpfKey.matches('^[0-9]{11}$')
+        && request.resource.data.cpf == request.resource.data.cpfKey
+        && !exists(/databases/$(database)/documents/cpfIndex/$(request.resource.data.cpfKey))
+        && getAfter(/databases/$(database)/documents/cpfIndex/$(request.resource.data.cpfKey)).data.email == email;
+      allow update: if isAdmin()
+        && !('cpfKey' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cpfKey'])
+        && request.resource.data.cpfKey.matches('^[0-9]{11}$')
+        && getAfter(/databases/$(database)/documents/cpfIndex/$(request.resource.data.cpfKey)).data.email == email;
+      allow delete: if false;
+    }
+    match /cpfIndex/{cpf} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && cpf.matches('^[0-9]{11}$')
+        && request.resource.data.keys().hasOnly(['email'])
+        && getAfter(/databases/$(database)/documents/students/$(request.resource.data.email)).data.cpfKey == cpf;
       allow update, delete: if false;
     }
     match /cards/{code} {

@@ -14,6 +14,12 @@ React app with Google sign-in, Firestore student records and an administrator sc
 
 The optional photo field is a URL: anyone who can access that URL may be able to view the photo. Use an appropriately access-controlled image service for sensitive images; this version does not upload images.
 
+### Existing records and duplicate protection
+
+Publish the current `firestore.rules` before using this version. The application stores student documents by normalized email and maintains a `cpfIndex` document keyed by the 11 CPF digits. Student and CPF index documents are created in one transaction. Once existing students are indexed, new records with the same email or CPF are rejected even when multiple administrators submit concurrently. Only administrators can read the CPF index.
+
+If students were added before CPF indexing, open `/admin` and select **Sincronizar CPFs** before adding new students. The migration checks the existing list for invalid or repeated CPFs before creating indexes. Resolve any reported duplicates or malformed CPFs in the Firebase console first. Do not create new students with older clients while migrating. The UI only checks that a CPF has 11 digits; it does not validate its check digits.
+
 For GitHub Pages, `public/404.html` redirects direct requests such as `/admin` to the app, which restores the requested route. Deployments must include this file. Until Firebase is configured and the authorization rules are tested against the real project or emulator, do not replace the existing production site.
 
 ## Development
