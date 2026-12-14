@@ -88,6 +88,7 @@ function Admin() {
   const [message, setMessage] = useState('')
   const [saving, setSaving] = useState(false)
   const [indexState, setIndexState] = useState('loading')
+  const [editing, setEditing] = useState(null)
   useEffect(() => {
     if (!user) return undefined
     let active = true
@@ -128,7 +129,7 @@ function Admin() {
     } catch (error) { setMessage(error.message || 'Não foi possível sincronizar os CPFs.') }
     finally { setSaving(false) }
   }
-  async function createStudent(event) {
+  async function saveStudent(event) {
     event.preventDefault(); setSaving(true); setMessage('')
     const form = event.currentTarget
     const formData = new FormData(form)
@@ -141,10 +142,43 @@ function Admin() {
       setMessage('Informe um CPF com 11 dígitos.'); setSaving(false); return
     }
     values.cpf = values.cpfKey
-    values.code = makeCode()
-    values.validationId = crypto.randomUUID()
     try {
-      values.photoData = await preparePhoto(photo)
+      const photoData = await preparePhoto(photo)
+      if (editing) {
+        const updated = await runTransaction(db, async (transaction) => {
+          const studentRef = doc(db, 'students', editing.email)
+          const snapshot = await transaction.get(studentRef)
+          if (!snapshot.exists()) throw new Error('Este cadastro não existe mais.')
+          const current = snapshot.data()
+          if ((current.version || '') !== (editing.version || '')) throw new Error('Este cadastro foi alterado. Atualize a página antes de salvar.')
+          if (!current.cpfKey) throw new Error('Sincronize os CPFs antes de editar.')
+          const oldCpfRef = doc(db, 'cpfIndex', current.cpfKey)
+          const newCpfRef = doc(db, 'cpfIndex', values.cpfKey)
+          const cardRef = doc(db, 'cards', current.validationId || current.code)
+          const oldIndex = await transaction.get(oldCpfRef)
+          const newIndex = current.cpfKey === values.cpfKey ? oldIndex : await transaction.get(newCpfRef)
+          const card = await transaction.get(cardRef)
+          if (!oldIndex.exists() || oldIndex.data().email !== editing.email) throw new Error('Índice de CPF inconsistente. Atualize a página e verifique os cadastros.')
+          if (current.cpfKey !== values.cpfKey && newIndex.exists()) throw new Error('Já existe uma carteirinha para este CPF.')
+          if (!card.exists()) throw new Error('O registro de validação não foi encontrado.')
+          const updatedStudent = { ...current, ...values, email: editing.email, version: crypto.randomUUID() }
+          if (photoData) updatedStudent.photoData = photoData
+          if (current.cpfKey !== values.cpfKey) {
+            transaction.delete(oldCpfRef)
+            transaction.set(newCpfRef, { email: editing.email })
+          }
+          transaction.set(studentRef, updatedStudent)
+          transaction.update(cardRef, { name: values.name, institution: values.institution, year: values.year })
+          return updatedStudent
+        })
+        setStudents((current) => current.map((student) => student.email === editing.email ? updated : student))
+        setEditing(null); setMessage('Carteirinha atualizada com sucesso.')
+        return
+      }
+      values.code = makeCode()
+      values.validationId = crypto.randomUUID()
+      values.version = crypto.randomUUID()
+      values.photoData = photoData
       await runTransaction(db, async (transaction) => {
         const studentRef = doc(db, 'students', values.email)
         const cardRef = doc(db, 'cards', values.validationId)
@@ -170,15 +204,16 @@ function Admin() {
   return <main className={shell}><div className={box}>
     <div className="flex justify-between gap-4"><h1 className="text-2xl font-bold">Administração</h1><SignOut /></div>
     {indexState === 'migration' && <div className="mt-4 rounded bg-yellow-100 p-4"><p>Os cadastros existentes precisam ser sincronizados antes de adicionar novos estudantes.</p><button type="button" className={`${button} mt-3`} disabled={saving} onClick={migrateIndex}>Sincronizar CPFs</button></div>}
-    <h2 className="mt-6 text-xl font-bold">Nova carteirinha</h2>
-    <form onSubmit={createStudent} className="mt-4 grid gap-4 sm:grid-cols-2">
-      {fields.map(([name, label, type]) => <label key={name} className="text-sm font-semibold">{label}<input name={name} type={type} className={input} required={name !== 'photoUrl' && name !== 'cnh'} min={name === 'year' ? '2020' : undefined} max={name === 'year' ? '2100' : undefined} /></label>)}
-      <label className="text-sm font-semibold">Foto (opcional)<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" className={input} /><span className="mt-1 block font-normal">JPEG, PNG ou WebP; até 8 MB.</span></label>
-      <button className={`${button} sm:col-span-2`} disabled={saving || indexState !== 'ready'}>{saving ? 'Salvando...' : 'Cadastrar estudante'}</button>
+    <h2 className="mt-6 text-xl font-bold">{editing ? 'Editar carteirinha' : 'Nova carteirinha'}</h2>
+    <form key={editing?.email || 'new'} onSubmit={saveStudent} className="mt-4 grid gap-4 sm:grid-cols-2">
+      {fields.map(([name, label, type]) => <label key={name} className="text-sm font-semibold">{label}<input name={name} type={type} className={input} defaultValue={editing?.[name] || ''} readOnly={name === 'email' && !!editing} required={name !== 'cnh'} min={name === 'year' ? '2020' : undefined} max={name === 'year' ? '2100' : undefined} />{name === 'email' && editing && <span className="mt-1 block font-normal">O e-mail de acesso não pode ser alterado.</span>}</label>)}
+      <label className="text-sm font-semibold">{editing ? 'Substituir foto (opcional)' : 'Foto (opcional)'}<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" className={input} /><span className="mt-1 block font-normal">JPEG, PNG ou WebP; até 8 MB.</span></label>
+      <button className={`${button} sm:col-span-2`} disabled={saving || indexState !== 'ready'}>{saving ? 'Salvando...' : editing ? 'Salvar alterações' : 'Cadastrar estudante'}</button>
+      {editing && <button type="button" className="underline sm:col-span-2" disabled={saving} onClick={() => { setEditing(null); setMessage('') }}>Cancelar edição</button>}
     </form>
     {message && <p role="status" className="mt-4">{message}</p>}
     <h2 className="mt-8 text-xl font-bold">Estudantes cadastrados</h2>
-    <ul className="mt-3 divide-y">{students.map((s) => <li className="py-2" key={s.email}><strong>{s.name}</strong><br /><span className="text-sm">{s.email} · {s.code}</span></li>)}</ul>
+    <ul className="mt-3 divide-y">{students.map((s) => <li className="flex items-center justify-between gap-4 py-2" key={s.email}><div className="min-w-0"><strong>{s.name}</strong><br /><span className="break-all text-sm">{s.email} · {s.code}</span></div><button type="button" disabled={saving || indexState !== 'ready'} aria-label={`Editar ${s.name}`} title="Editar" className="rounded p-2 text-purple-800 hover:bg-purple-100 disabled:opacity-50" onClick={() => { setEditing(s); setMessage(''); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg></button></li>)}</ul>
   </div></main>
 }
 

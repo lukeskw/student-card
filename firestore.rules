@@ -7,6 +7,11 @@ service cloud.firestore {
     function isAdmin() {
       return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
+    function validPhoto(data) {
+      return !('photoData' in data)
+        || (data.photoData is string && data.photoData.size() <= 180000
+          && (data.photoData == '' || data.photoData.matches('^data:image/jpeg;base64,.*$')));
+    }
     match /admins/{uid} {
       allow get: if signedIn() && request.auth.uid == uid;
       allow list, write: if false;
@@ -18,10 +23,7 @@ service cloud.firestore {
         && request.resource.data.email == email
         && request.resource.data.cpfKey.matches('^[0-9]{11}$')
         && request.resource.data.cpf == request.resource.data.cpfKey
-        && (!('photoData' in request.resource.data)
-          || (request.resource.data.photoData is string
-            && request.resource.data.photoData.size() <= 180000
-            && (request.resource.data.photoData == '' || request.resource.data.photoData.matches('^data:image/jpeg;base64,.*$'))))
+        && validPhoto(request.resource.data)
         && !exists(/databases/$(database)/documents/cpfIndex/$(request.resource.data.cpfKey))
         && getAfter(/databases/$(database)/documents/cpfIndex/$(request.resource.data.cpfKey)).data.email == email;
       allow update: if isAdmin()
@@ -29,6 +31,17 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cpfKey'])
         && request.resource.data.cpfKey.matches('^[0-9]{11}$')
         && getAfter(/databases/$(database)/documents/cpfIndex/$(request.resource.data.cpfKey)).data.email == email;
+      allow update: if isAdmin()
+        && ('cpfKey' in resource.data)
+        && request.resource.data.email == email
+        && request.resource.data.code == resource.data.code
+        && request.resource.data.get('validationId', '') == resource.data.get('validationId', '')
+        && request.resource.data.cpfKey.matches('^[0-9]{11}$')
+        && request.resource.data.cpf == request.resource.data.cpfKey
+        && validPhoto(request.resource.data)
+        && getAfter(/databases/$(database)/documents/cpfIndex/$(request.resource.data.cpfKey)).data.email == email
+        && (resource.data.cpfKey == request.resource.data.cpfKey
+          || !existsAfter(/databases/$(database)/documents/cpfIndex/$(resource.data.cpfKey)));
       allow delete: if false;
     }
     match /cpfIndex/{cpf} {
@@ -36,14 +49,16 @@ service cloud.firestore {
       allow create: if isAdmin() && cpf.matches('^[0-9]{11}$')
         && request.resource.data.keys().hasOnly(['email'])
         && getAfter(/databases/$(database)/documents/students/$(request.resource.data.email)).data.cpfKey == cpf;
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if isAdmin()
+        && getAfter(/databases/$(database)/documents/students/$(resource.data.email)).data.cpfKey != cpf;
     }
     match /cards/{code} {
       allow get: if true;
       allow list: if isAdmin();
-      allow create: if isAdmin()
+      allow create, update: if isAdmin()
         && request.resource.data.keys().hasOnly(['name', 'institution', 'year', 'code']);
-      allow update, delete: if false;
+      allow delete: if false;
     }
   }
 }
