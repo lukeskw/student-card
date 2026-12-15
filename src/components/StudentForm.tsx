@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { studentSchema } from '../studentSchema'
-import type { StudentFormValues } from '../studentSchema'
+import { studentSchema } from '../utils/studentSchema'
+import type { StudentFormValues } from '../utils/studentSchema'
 import type { IndexState, Student } from '../types'
 import { button, input } from './styles'
 

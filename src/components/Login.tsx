@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { configured, signIn } from '../firebase'
+import { configured, signIn } from '../utils/firebase'
 import { shell, box, button } from './styles'
 
 export default function Login({ admin = false }) {

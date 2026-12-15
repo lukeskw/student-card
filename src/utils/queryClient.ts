@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query'
-import type { Student } from './types'
+import type { Student } from '../types'
 
 export const CARD_CACHE_TIME = 60 * 60 * 1000
 export const cardQueryKeys = {

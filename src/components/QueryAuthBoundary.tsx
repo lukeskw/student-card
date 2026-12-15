@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { onAuthStateChanged } from 'firebase/auth'
-import { auth } from '../firebase'
-import { clearCacheOnIdentityChange, queryClient } from '../queryClient'
+import { auth } from '../utils/firebase'
+import { clearCacheOnIdentityChange, queryClient } from '../utils/queryClient'
 
 export default function QueryAuthBoundary() {
   const previousUid = useRef<string | null | undefined>(undefined)

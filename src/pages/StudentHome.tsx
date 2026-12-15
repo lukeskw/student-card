@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { doc, getDoc } from 'firebase/firestore'
-import { requireDb } from '../firebase'
+import { requireDb } from '../utils/firebase'
 import useUser from '../hooks/useUser'
 import Login from '../components/Login'
 import Message from '../components/Message'
@@ -8,7 +8,7 @@ import LoadingSpinner from '../components/LoadingSpinner'
 import SignOut from '../components/SignOut'
 import StudentCard from './StudentCard'
 import type { Student } from '../types'
-import { CARD_CACHE_TIME, cardQueryKeys } from '../queryClient'
+import { CARD_CACHE_TIME, cardQueryKeys } from '../utils/queryClient'
 
 export default function StudentHome() {
   const { loading, user } = useUser()

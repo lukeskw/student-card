@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { onAuthStateChanged } from 'firebase/auth'
-import { auth, configured } from '../firebase'
+import { auth, configured } from '../utils/firebase'
 import type { User } from 'firebase/auth'
 
 export default function useUser() {

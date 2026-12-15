@@ -1,6 +1,5 @@
-import { test } from 'node:test'
-import assert from 'node:assert/strict'
-import { studentSchema } from '../src/studentSchema.ts'
+import { expect, test } from 'vitest'
+import { studentSchema } from '../src/utils/studentSchema.ts'
 
 const student = {
   email: ' PERSON@EXAMPLE.COM ', name: ' Student ', cpf: '123.456.789-01', cnh: '',
@@ -10,15 +9,15 @@ const student = {
 
 test('validates and normalizes student form input', () => {
   const result = studentSchema.parse(student)
-  assert.equal(result.email, 'person@example.com')
-  assert.equal(result.name, 'Student')
-  assert.equal(result.institution, 'University')
-  assert.equal(result.cnh, '')
+  expect(result.email).toBe('person@example.com')
+  expect(result.name).toBe('Student')
+  expect(result.institution).toBe('University')
+  expect(result.cnh).toBe('')
 })
 
 test('rejects missing or invalid student data', () => {
-  assert.equal(studentSchema.safeParse({ ...student, cpf: '123' }).success, false)
-  assert.equal(studentSchema.safeParse({ ...student, email: 'bad' }).success, false)
-  assert.equal(studentSchema.safeParse({ ...student, name: '  ' }).success, false)
-  assert.equal(studentSchema.safeParse({ ...student, year: '2101' }).success, false)
+  expect(studentSchema.safeParse({ ...student, cpf: '123' }).success).toBe(false)
+  expect(studentSchema.safeParse({ ...student, email: 'bad' }).success).toBe(false)
+  expect(studentSchema.safeParse({ ...student, name: '  ' }).success).toBe(false)
+  expect(studentSchema.safeParse({ ...student, year: '2101' }).success).toBe(false)
 })

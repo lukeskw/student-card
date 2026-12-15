@@ -1,19 +1,11 @@
-import { test } from 'node:test'
-import assert from 'node:assert/strict'
-import { JSDOM } from 'jsdom'
+// @vitest-environment jsdom
+import { afterEach, expect, test } from 'vitest'
 import { createElement } from 'react'
-import type { StudentFormValues } from '../src/studentSchema'
+import type { StudentFormValues } from '../src/utils/studentSchema'
+import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
+import StudentForm from '../src/components/StudentForm'
 
-const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' })
-Object.defineProperty(globalThis, 'window', { value: dom.window, configurable: true })
-Object.defineProperty(globalThis, 'document', { value: dom.window.document, configurable: true })
-Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true })
-Object.defineProperty(globalThis, 'HTMLElement', { value: dom.window.HTMLElement, configurable: true })
-Object.defineProperty(globalThis, 'File', { value: dom.window.File, configurable: true })
-Object.defineProperty(globalThis, 'FileList', { value: dom.window.FileList, configurable: true })
-
-const { render, screen, fireEvent, waitFor, cleanup } = await import('@testing-library/react')
-const { default: StudentForm } = await import('../src/components/StudentForm')
+afterEach(cleanup)
 
 test('student form validates before submit and normalizes valid values', async () => {
   const submissions: StudentFormValues[] = []
@@ -23,7 +15,7 @@ test('student form validates before submit and normalizes valid values', async (
   }))
   fireEvent.click(screen.getByRole('button', { name: 'Cadastrar estudante' }))
   await screen.findAllByRole('alert')
-  assert.equal(submissions.length, 0)
+  expect(submissions).toHaveLength(0)
 
   const fields: Record<string, string> = {
     'E-mail Google': 'PERSON@EXAMPLE.COM', 'Nome completo': 'Student', CPF: '123.456.789-01',
@@ -32,10 +24,9 @@ test('student form validates before submit and normalizes valid values', async (
   }
   for (const [label, value] of Object.entries(fields)) fireEvent.change(screen.getByLabelText(label, { exact: false }), { target: { value } })
   fireEvent.click(screen.getByRole('button', { name: 'Cadastrar estudante' }))
-  await waitFor(() => assert.equal(submissions.length, 1))
-  assert.equal(submissions[0].email, 'person@example.com')
-  assert.equal(submissions[0].cpf, '123.456.789-01')
-  cleanup()
+  await waitFor(() => expect(submissions).toHaveLength(1))
+  expect(submissions[0].email).toBe('person@example.com')
+  expect(submissions[0].cpf).toBe('123.456.789-01')
 })
 
 test('editing loads the current data and photo while keeping email read-only', async () => {
@@ -50,10 +41,9 @@ test('editing loads the current data and photo while keeping email read-only', a
     onSubmit: async (_values, photo) => { submittedPhoto = photo; return true },
   }))
   const email = screen.getByLabelText('E-mail Google', { exact: false }) as HTMLInputElement
-  assert.equal(email.value, editing.email)
-  assert.equal(email.readOnly, true)
-  assert.equal((screen.getByAltText('Foto atual do estudante') as HTMLImageElement).getAttribute('src'), editing.photoData)
+  expect(email.value).toBe(editing.email)
+  expect(email.readOnly).toBe(true)
+  expect((screen.getByAltText('Foto atual do estudante') as HTMLImageElement).getAttribute('src')).toBe(editing.photoData)
   fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }))
-  await waitFor(() => assert.equal(submittedPhoto, null))
-  cleanup()
+  await waitFor(() => expect(submittedPhoto).toBeNull())
 })

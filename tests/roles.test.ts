@@ -1,11 +1,10 @@
-import { test } from 'node:test'
-import assert from 'node:assert/strict'
-import { hasAdminRole, ROLES } from '../src/roles.ts'
+import { expect, test } from 'vitest'
+import { hasAdminRole, ROLES } from '../src/utils/roles.ts'
 
 test('administrator access requires the exact admin role', () => {
-  assert.equal(hasAdminRole({ role: ROLES.ADMIN }), true)
+  expect(hasAdminRole({ role: ROLES.ADMIN })).toBe(true)
   for (const role of [ROLES.STUDENT, 'Admin', '', null, undefined]) {
-    assert.equal(hasAdminRole({ role }), false)
+    expect(hasAdminRole({ role })).toBe(false)
   }
-  assert.equal(hasAdminRole(null), false)
+  expect(hasAdminRole(null)).toBe(false)
 })

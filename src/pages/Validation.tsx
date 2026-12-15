@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { doc, getDoc } from 'firebase/firestore'
-import { configured, db } from '../firebase'
+import { configured, db } from '../utils/firebase'
 import Message from '../components/Message'
 import LoadingSpinner from '../components/LoadingSpinner'
 import type { ValidationCard } from '../types'
-import { CARD_CACHE_TIME, cardQueryKeys } from '../queryClient'
+import { CARD_CACHE_TIME, cardQueryKeys } from '../utils/queryClient'
 
 export default function Validation() {
   const { code } = useParams()

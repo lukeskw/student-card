@@ -1,6 +1,6 @@
 import { collection, doc, getDocs, runTransaction } from 'firebase/firestore'
-import { requireDb } from '../firebase'
-import { checkExistingCpfs, normalizeCpf } from '../identity'
+import { requireDb } from '../utils/firebase'
+import { checkExistingCpfs, normalizeCpf } from '../utils/identity'
 import type { NewStudent, Student, StudentInput, StudentRecord } from '../types'
 
 export async function listStudents(): Promise<StudentRecord[]> {
