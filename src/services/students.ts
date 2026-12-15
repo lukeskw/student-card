@@ -1,13 +1,16 @@
 import { collection, doc, getDocs, runTransaction } from 'firebase/firestore'
-import { db } from '../firebase'
+import { requireDb } from '../firebase'
 import { checkExistingCpfs, normalizeCpf } from '../identity'
+import type { NewStudent, Student, StudentInput, StudentRecord } from '../types'
 
-export async function listStudents() {
+export async function listStudents(): Promise<StudentRecord[]> {
+  const db = requireDb()
   const snapshot = await getDocs(collection(db, 'students'))
-  return snapshot.docs.map((item) => ({ id: item.id, ...item.data() }))
+  return snapshot.docs.map((item) => ({ ...item.data() as Student, id: item.id }))
 }
 
 export async function migrateCpfIndex() {
+  const db = requireDb()
   const records = await listStudents()
   checkExistingCpfs(records)
   for (const student of records.filter((item) => !item.cpfKey)) {
@@ -19,14 +22,15 @@ export async function migrateCpfIndex() {
       const index = await transaction.get(indexRef)
       if (current.data()?.cpfKey === cpf && index.data()?.email === student.id) return
       if (index.exists()) throw new Error('Este CPF já está associado a outro cadastro.')
-      if (!current.exists() || current.data().cpfKey) throw new Error('Um cadastro mudou durante a sincronização. Atualize a página e tente novamente.')
+      if (!current.exists() || current.data().cpfKey || normalizeCpf(current.data().cpf) !== cpf) throw new Error('Um cadastro mudou durante a sincronização. Atualize a página e tente novamente.')
       transaction.update(studentRef, { cpfKey: cpf })
       transaction.set(indexRef, { email: student.id })
     })
   }
 }
 
-export async function createStudent(values) {
+export async function createStudent(values: NewStudent): Promise<void> {
+  const db = requireDb()
   await runTransaction(db, async (transaction) => {
     const studentRef = doc(db, 'students', values.email)
     const cardRef = doc(db, 'cards', values.validationId)
@@ -43,12 +47,13 @@ export async function createStudent(values) {
   })
 }
 
-export async function updateStudent(editing, values, photoData) {
+export async function updateStudent(editing: Student, values: StudentInput, photoData: string): Promise<Student> {
+  const db = requireDb()
   return runTransaction(db, async (transaction) => {
     const studentRef = doc(db, 'students', editing.email)
     const snapshot = await transaction.get(studentRef)
     if (!snapshot.exists()) throw new Error('Este cadastro não existe mais.')
-    const current = snapshot.data()
+    const current = snapshot.data() as Student
     if ((current.version || '') !== (editing.version || '')) throw new Error('Este cadastro foi alterado. Atualize a página antes de salvar.')
     if (!current.cpfKey) throw new Error('Sincronize os CPFs antes de editar.')
     const oldCpfRef = doc(db, 'cpfIndex', current.cpfKey)
@@ -72,12 +77,13 @@ export async function updateStudent(editing, values, photoData) {
   })
 }
 
-export async function deleteStudentRecord(student) {
+export async function deleteStudentRecord(student: Student): Promise<void> {
+  const db = requireDb()
   await runTransaction(db, async (transaction) => {
     const studentRef = doc(db, 'students', student.email)
     const snapshot = await transaction.get(studentRef)
     if (!snapshot.exists()) throw new Error('Este cadastro não existe mais.')
-    const current = snapshot.data()
+    const current = snapshot.data() as Student
     if ((current.version || '') !== (student.version || '')) throw new Error('Este cadastro foi alterado. Atualize a página antes de excluir.')
     if (!current.cpfKey) throw new Error('Sincronize os CPFs antes de excluir.')
     const cpfRef = doc(db, 'cpfIndex', current.cpfKey)

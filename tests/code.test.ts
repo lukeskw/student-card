@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { makeCode } from '../src/code.js'
+import { makeCode } from '../src/code.ts'
 
 test('generates distinct 22-character alphanumeric codes', () => {
   const codes = new Set(Array.from({ length: 1000 }, makeCode))

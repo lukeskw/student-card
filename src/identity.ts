@@ -1,8 +1,8 @@
-export function normalizeCpf(value) {
+export function normalizeCpf(value: string | null | undefined) {
   return String(value || '').replace(/\D/g, '')
 }
 
-export function checkExistingCpfs(records) {
+export function checkExistingCpfs(records: ReadonlyArray<{ cpf: string }>) {
   const seen = new Set()
   for (const student of records) {
     const cpf = normalizeCpf(student.cpf)

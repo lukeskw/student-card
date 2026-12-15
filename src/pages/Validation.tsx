@@ -1,28 +1,36 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
 import { doc, getDoc } from 'firebase/firestore'
 import { configured, db } from '../firebase'
 import Message from '../components/Message'
 import LoadingSpinner from '../components/LoadingSpinner'
+import type { ValidationCard } from '../types'
+import { CARD_CACHE_TIME, cardQueryKeys } from '../queryClient'
 
 export default function Validation() {
   const { code } = useParams()
   const navigate = useNavigate()
-  const timer = useRef(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [waiting, setWaiting] = useState(false)
-  const [state, setState] = useState({ loading: true, card: null, error: false })
+  const cardQuery = useQuery({
+    queryKey: cardQueryKeys.validation(code),
+    enabled: !!db && !!code,
+    staleTime: CARD_CACHE_TIME,
+    gcTime: CARD_CACHE_TIME,
+    queryFn: async () => {
+      if (!db || !code) throw new Error('Código inválido.')
+      const snapshot = await getDoc(doc(db, 'cards', code))
+      return snapshot.exists() ? snapshot.data() as ValidationCard : null
+    },
+  })
   useEffect(() => () => clearTimeout(timer.current), [])
-  useEffect(() => {
-    if (!db) return undefined
-    let active = true
-    getDoc(doc(db, 'cards', code)).then((snapshot) => { if (active) setState({ loading: false, card: snapshot.exists() ? snapshot.data() : null, error: false }) }).catch(() => { if (active) setState({ loading: false, card: null, error: true }) })
-    return () => { active = false }
-  }, [code])
   if (!configured) return <Message>O aplicativo ainda não está configurado.</Message>
-  if (state.loading) return <LoadingSpinner />
-  if (state.error) return <Message>Não foi possível consultar esta carteirinha.</Message>
-  if (!state.card) return <Message>Carteirinha não encontrada.</Message>
-  const { card } = state
+  if (!code) return <Message>Carteirinha não encontrada.</Message>
+  if (cardQuery.isLoading || cardQuery.isFetching) return <LoadingSpinner />
+  if (cardQuery.isError) return <Message>Não foi possível consultar esta carteirinha.</Message>
+  if (!cardQuery.data) return <Message>Carteirinha não encontrada.</Message>
+  const card = cardQuery.data
   return <main className="min-h-screen flex items-center justify-center px-4 bg-[rgb(47,5,73)]">
     <div className="w-full max-w-[600px] bg-[rgb(102,187,106)] text-white px-8 py-12 rounded-lg shadow-md">
       <div className="size-16 bg-white rounded-full flex items-center justify-center mx-auto mb-4">

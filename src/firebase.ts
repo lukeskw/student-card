@@ -15,4 +15,12 @@ export const auth = app ? getAuth(app) : null
 export const db = app ? initializeFirestore(app, {
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
 }) : null
-export const signIn = () => signInWithPopup(auth, new GoogleAuthProvider())
+export function requireDb() {
+  if (!db) throw new Error('O Firebase não está configurado.')
+  return db
+}
+
+export function signIn() {
+  if (!auth) throw new Error('O Firebase não está configurado.')
+  return signInWithPopup(auth, new GoogleAuthProvider())
+}

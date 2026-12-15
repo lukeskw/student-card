@@ -1,7 +1,7 @@
 const MAX_FILE_SIZE = 8 * 1024 * 1024
 const MAX_DATA_URL_LENGTH = 180000
 
-export async function preparePhoto(file) {
+export async function preparePhoto(file: File | null) {
   if (!file || file.size === 0) return ''
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
     throw new Error('Selecione uma imagem JPEG, PNG ou WebP.')

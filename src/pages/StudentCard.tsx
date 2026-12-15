@@ -1,8 +1,9 @@
 import { QRCodeSVG } from 'qrcode.react'
 import { shell } from '../components/styles'
 import SignOut from '../components/SignOut'
+import type { Student } from '../types'
 
-export default function StudentCard({ student: s }) {
+export default function StudentCard({ student: s }: { student: Student }) {
   const validationUrl = `${window.location.origin}/validation/${encodeURIComponent(s.validationId || s.code)}`
   return <main className={`${shell} flex flex-col items-center`}>
     <div className="mb-6 self-end"><SignOut /></div>
