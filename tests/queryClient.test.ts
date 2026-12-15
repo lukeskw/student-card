@@ -24,13 +24,17 @@ test('admin updates invalidate only the matching student and validation queries'
   const otherStudent = cardQueryKeys.student('other@example.com', 'uid-b')
   const validationKey = cardQueryKeys.validation('card-uuid')
   const otherValidation = cardQueryKeys.validation('other-card')
-  for (const key of [studentKey, otherStudent, validationKey, otherValidation]) client.setQueryData(key, { value: true })
+  const previewKey = ['student-preview', 'card-uuid', 'admin-uid']
+  const otherPreview = ['student-preview', 'other-card', 'admin-uid']
+  for (const key of [studentKey, otherStudent, validationKey, otherValidation, previewKey, otherPreview]) client.setQueryData(key, { value: true })
 
   await invalidateCardQueries(client, target)
   expect(client.getQueryState(studentKey)?.isInvalidated).toBe(true)
   expect(client.getQueryState(validationKey)?.isInvalidated).toBe(true)
   expect(client.getQueryState(otherStudent)?.isInvalidated).toBe(false)
   expect(client.getQueryState(otherValidation)?.isInvalidated).toBe(false)
+  expect(client.getQueryState(previewKey)?.isInvalidated).toBe(true)
+  expect(client.getQueryState(otherPreview)?.isInvalidated).toBe(false)
   expect(CARD_CACHE_TIME).toBe(3_600_000)
 
   const legacyKey = cardQueryKeys.validation('legacy-code')

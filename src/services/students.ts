@@ -1,4 +1,4 @@
-import { collection, doc, getDocs, runTransaction } from 'firebase/firestore'
+import { collection, doc, getDocs, limit, query, runTransaction, where } from 'firebase/firestore'
 import { requireDb } from '../utils/firebase'
 import { checkExistingCpfs, normalizeCpf } from '../utils/identity'
 import type { NewStudent, Student, StudentInput, StudentRecord } from '../types'
@@ -7,6 +7,16 @@ export async function listStudents(): Promise<StudentRecord[]> {
   const db = requireDb()
   const snapshot = await getDocs(collection(db, 'students'))
   return snapshot.docs.map((item) => ({ ...item.data() as Student, id: item.id }))
+}
+
+export async function findStudentForPreview(id: string): Promise<Student | null> {
+  const students = collection(requireDb(), 'students')
+  for (const field of ['validationId', 'code'] as const) {
+    const snapshot = await getDocs(query(students, where(field, '==', id), limit(2)))
+    if (snapshot.size > 1) throw new Error('Mais de uma carteirinha encontrada para esta prévia.')
+    if (!snapshot.empty) return snapshot.docs[0].data() as Student
+  }
+  return null
 }
 
 export async function migrateCpfIndex() {

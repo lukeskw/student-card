@@ -17,7 +17,7 @@ const initialData: Data = {
 }
 
 async function setup(page: Page, user: { uid: string; email: string }, records: Data = initialData) {
-  await page.route('**/*', (route) => {
+  await page.context().route('**/*', (route) => {
     const url = new URL(route.request().url())
     return url.origin === 'http://127.0.0.1:4175' ? route.continue() : route.abort()
   })
@@ -134,4 +134,45 @@ test('certificate button displays the delayed error page', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'AGUARDE...' })).toBeDisabled()
   await expect(page.getByRole('heading', { name: '500' })).toBeVisible({ timeout: 7_000 })
   await expect(page).toHaveURL(/\/server-error$/)
+})
+
+test('admin opens a read-only student preview in a new tab', async ({ page }) => {
+  await setup(page, { uid: 'admin-uid', email: 'admin@example.com' })
+  await page.goto('/admin')
+  await signIn(page)
+  const previewLink = page.getByRole('link', { name: 'Visualizar Example Student em nova aba' })
+  await expect(previewLink).toHaveAttribute('href', '/admin/preview/test-card-id')
+  const popupPromise = page.waitForEvent('popup')
+  await previewLink.click()
+  const preview = await popupPromise
+  await expect(preview).toHaveURL(/\/admin\/preview\/test-card-id$/)
+  await expect(preview.getByText('Prévia de administrador')).toBeVisible()
+  await expect(preview.getByText(existing.name)).toBeVisible()
+  await expect(preview.getByText(`CPF: ${existing.cpf}`)).toBeVisible()
+  await expect(preview.getByRole('button', { name: 'Sair' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Admin Panel' })).toBeVisible()
+})
+
+test('a student cannot view another student through the admin preview', async ({ page }) => {
+  await setup(page, { uid: 'student-uid', email: existing.email })
+  await page.goto('/admin/preview/test-card-id')
+  await signIn(page)
+  await expect(page.getByText('Acesso restrito a administradores.')).toBeVisible()
+  await expect(page.getByText(existing.name)).toHaveCount(0)
+  expect(await page.evaluate(() => localStorage.getItem('e2e-preview-queries'))).toBeNull()
+})
+
+test('admin can preview cards created before UUID links existed', async ({ page }) => {
+  const { validationId: _validationId, ...legacy } = existing
+  void _validationId
+  const records: Data = { ...initialData, 'students/student@example.com': legacy }
+  await setup(page, { uid: 'admin-uid', email: 'admin@example.com' }, records)
+  await page.goto('/admin')
+  await signIn(page)
+  const previewLink = page.getByRole('link', { name: 'Visualizar Example Student em nova aba' })
+  await expect(previewLink).toHaveAttribute('href', '/admin/preview/test-use-code')
+  const popupPromise = page.waitForEvent('popup')
+  await previewLink.click()
+  const preview = await popupPromise
+  await expect(preview.getByText(existing.name)).toBeVisible()
 })

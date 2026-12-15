@@ -3,10 +3,10 @@ import { shell } from '../components/styles'
 import SignOut from '../components/SignOut'
 import type { Student } from '../types'
 
-export default function StudentCard({ student: s }: { student: Student }) {
+export default function StudentCard({ student: s, preview = false }: { student: Student; preview?: boolean }) {
   const validationUrl = `${window.location.origin}/validation/${encodeURIComponent(s.validationId || s.code)}`
   return <main className={`${shell} flex flex-col items-center`}>
-    <div className="mb-6 self-end"><SignOut /></div>
+    {preview ? <p className="mb-6 text-sm">Prévia de administrador</p> : <div className="mb-6 self-end"><SignOut /></div>}
     <img src="/clube-do-estudante-hd.png" alt="Clube do Estudante" className="mb-10 w-48 mix-blend-lighten contrast-150" />
     <div className="mb-10 flex w-full max-w-[600px] flex-col gap-3 overflow-hidden rounded-sm bg-[rgb(0,167,181)] px-8 py-6" style={{ backgroundImage: 'url(/card-waves.svg)' }}>
       <div className="flex items-center justify-between"><div className="flex items-center gap-1"><p className="text-2xl font-black">SNE</p><p className="text-[9px] leading-tight">Sociedade<br />Nacional dos<br />Estudantes</p></div><img src="/clube_do_estudante_white_logo.png" alt="Clube do Estudante" className="w-28" /></div>

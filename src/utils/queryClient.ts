@@ -22,5 +22,6 @@ export async function invalidateCardQueries(client: QueryClient, student: Pick<S
   await Promise.all([
     client.invalidateQueries({ queryKey: ['student', student.email.toLowerCase()] }),
     client.invalidateQueries({ queryKey: cardQueryKeys.validation(student.validationId || student.code), exact: true }),
+    client.invalidateQueries({ queryKey: ['student-preview', student.validationId || student.code] }),
   ])
 }
