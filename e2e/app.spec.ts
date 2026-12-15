@@ -10,7 +10,7 @@ const existing = {
   cpf: '12345678901',
   cpfKey: '12345678901',
   cnh: '',
-  birthDate: '2000-01-01',
+  birthDate: '1998-03-09',
   institution: 'Example University',
   course: 'Science',
   level: 'Graduação',
@@ -64,6 +64,7 @@ test('student signs in, sees their card and QR opens its validation page', async
   await expect(page.getByRole('heading', { name: 'Acesse sua carteirinha' })).toBeVisible()
   await signIn(page)
   await expect(page.getByText(existing.name)).toBeVisible()
+  await expect(page.getByText('DATA NASC.: 03/09/1998')).toBeVisible()
   await expect(page.getByText(existing.code)).toBeVisible()
   const qrImage = PNG.sync.read(
     await page

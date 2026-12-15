@@ -2,6 +2,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import { PageShell } from '../components/ui'
 import SignOut from '../components/SignOut'
 import type { Student } from '../types'
+import { formatBirthDate } from '../utils/date'
 
 export default function StudentCard({
   student: s,
@@ -54,7 +55,7 @@ export default function StudentCard({
             <p className="text-sm font-semibold">{s.name}</p>
             <p>CPF: {s.cpf}</p>
             <p>CNH: {s.cnh}</p>
-            <p>DATA NASC.: {s.birthDate}</p>
+            <p>DATA NASC.: {formatBirthDate(s.birthDate)}</p>
             <p>{s.institution}</p>
             <p>{s.course}</p>
             <p>{s.level}</p>
