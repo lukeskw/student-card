@@ -69,21 +69,23 @@ test('admin creates, edits, validates, and deletes a student', async ({ page }) 
   }
   for (const [name, value] of Object.entries(fields)) await page.getByLabel(name, { exact: true }).fill(value)
   await page.getByRole('button', { name: 'Cadastrar estudante' }).click()
-  await expect(page.getByRole('status')).toHaveText('Carteirinha cadastrada com sucesso.')
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Carteirinha cadastrada com sucesso.' })).toBeVisible()
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('e2e-store') || '{}')) as Data
   const newStudent = stored['students/new@example.com']
   expect(newStudent.validationId).toMatch(/^[0-9a-f-]{36}$/)
   expect(stored['cpfIndex/98765432100'].email).toBe('new@example.com')
   await page.getByRole('button', { name: 'Editar New Student' }).click()
+  await expect(page.getByRole('textbox', { name: /E-mail Google/ })).toBeDisabled()
+  await expect(page.getByText('O e-mail de acesso não pode ser alterado.')).toHaveClass(/text-red-700/)
   await page.getByLabel('Nome completo', { exact: true }).fill('Updated Student')
   await page.getByRole('button', { name: 'Salvar alterações' }).click()
-  await expect(page.getByRole('status')).toHaveText('Carteirinha atualizada com sucesso.')
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Carteirinha atualizada com sucesso.' })).toBeVisible()
   await page.goto(`/validation/${newStudent.validationId}`)
   await expect(page.getByText('Updated Student')).toBeVisible()
   await page.goto('/admin')
   page.once('dialog', (dialog) => dialog.accept())
   await page.getByRole('button', { name: 'Excluir Updated Student' }).click()
-  await expect(page.getByRole('status')).toHaveText('Carteirinha excluída com sucesso.')
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Carteirinha excluída com sucesso.' })).toBeVisible()
   await page.goto(`/validation/${newStudent.validationId}`)
   await expect(page.getByText('Carteirinha não encontrada.')).toBeVisible()
   const afterDelete = await page.evaluate(() => JSON.parse(localStorage.getItem('e2e-store') || '{}')) as Data
@@ -117,11 +119,11 @@ test('duplicate email and CPF are rejected without changing records', async ({ p
   }
   for (const [name, value] of Object.entries(fields)) await page.getByLabel(name, { exact: true }).fill(value)
   await page.getByRole('button', { name: 'Cadastrar estudante' }).click()
-  await expect(page.getByRole('status')).toHaveText('Já existe uma carteirinha para este e-mail.')
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Já existe uma carteirinha para este e-mail.' })).toBeVisible()
   await page.getByLabel('E-mail Google', { exact: true }).fill('another@example.com')
   await page.getByLabel('CPF', { exact: true }).fill('123.456.789-01')
   await page.getByRole('button', { name: 'Cadastrar estudante' }).click()
-  await expect(page.getByRole('status')).toHaveText('Já existe uma carteirinha para este CPF.')
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Já existe uma carteirinha para este CPF.' })).toBeVisible()
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('e2e-store') || '{}')) as Data
   expect(stored['students/another@example.com']).toBeUndefined()
   expect(stored['students/student@example.com'].name).toBe(existing.name)
@@ -175,4 +177,24 @@ test('admin can preview cards created before UUID links existed', async ({ page 
   await previewLink.click()
   const preview = await popupPromise
   await expect(preview.getByText(existing.name)).toBeVisible()
+})
+
+test('login errors appear in a toast', async ({ page }) => {
+  await setup(page, { uid: 'student-uid', email: existing.email })
+  await page.goto('/')
+  await page.evaluate(() => localStorage.removeItem('e2e-next-user'))
+  await signIn(page)
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Não foi possível entrar com Google. Tente novamente.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Acesse sua carteirinha' })).toBeVisible()
+})
+
+test('request failures show a toast and allow retry', async ({ page }) => {
+  await setup(page, { uid: 'admin-uid', email: 'admin@example.com' })
+  await page.goto('/admin')
+  await page.evaluate(() => localStorage.setItem('e2e-fail-read', 'admins/admin-uid'))
+  await signIn(page)
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Não foi possível verificar o acesso.' })).toBeVisible()
+  await page.evaluate(() => localStorage.removeItem('e2e-fail-read'))
+  await page.getByRole('button', { name: 'Tentar novamente' }).click()
+  await expect(page.getByRole('heading', { name: 'Admin Panel' })).toBeVisible()
 })

@@ -4,6 +4,7 @@ import { useParams } from 'react-router-dom'
 import LoadingSpinner from '../components/LoadingSpinner'
 import Login from '../components/Login'
 import Message from '../components/Message'
+import RequestError from '../components/RequestError'
 import SignOut from '../components/SignOut'
 import useUser from '../hooks/useUser'
 import { findStudentForPreview } from '../services/students'
@@ -39,11 +40,11 @@ export default function StudentPreview() {
   if (loading) return <LoadingSpinner />
   if (!user) return <Login admin />
   if (admin.isLoading || admin.isFetching) return <LoadingSpinner />
-  if (admin.isError) return <Message>Não foi possível verificar o acesso. <SignOut /></Message>
+  if (admin.isError) return <RequestError message="Não foi possível verificar o acesso." onRetry={() => { void admin.refetch() }}><SignOut /></RequestError>
   if (!admin.data) return <Message>Acesso restrito a administradores. <SignOut /></Message>
   if (!id) return <Message>Carteirinha não encontrada.</Message>
   if (student.isLoading || student.isFetching) return <LoadingSpinner />
-  if (student.isError) return <Message>Não foi possível carregar a prévia.</Message>
+  if (student.isError) return <RequestError message="Não foi possível carregar a prévia." onRetry={() => { void student.refetch() }} />
   if (!student.data) return <Message>Carteirinha não encontrada.</Message>
   return <StudentCard student={student.data} preview />
 }

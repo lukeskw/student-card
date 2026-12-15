@@ -5,6 +5,7 @@ import { doc, getDoc } from 'firebase/firestore'
 import { configured, db } from '../utils/firebase'
 import Message from '../components/Message'
 import LoadingSpinner from '../components/LoadingSpinner'
+import RequestError from '../components/RequestError'
 import type { ValidationCard } from '../types'
 import { CARD_CACHE_TIME, cardQueryKeys } from '../utils/queryClient'
 
@@ -28,7 +29,7 @@ export default function Validation() {
   if (!configured) return <Message>O aplicativo ainda não está configurado.</Message>
   if (!code) return <Message>Carteirinha não encontrada.</Message>
   if (cardQuery.isLoading || cardQuery.isFetching) return <LoadingSpinner />
-  if (cardQuery.isError) return <Message>Não foi possível consultar esta carteirinha.</Message>
+  if (cardQuery.isError) return <RequestError message="Não foi possível consultar esta carteirinha." onRetry={() => { void cardQuery.refetch() }} />
   if (!cardQuery.data) return <Message>Carteirinha não encontrada.</Message>
   const card = cardQuery.data
   return <main className="min-h-screen flex items-center justify-center px-4 bg-[rgb(47,5,73)]">

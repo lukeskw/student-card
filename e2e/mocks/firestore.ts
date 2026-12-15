@@ -11,7 +11,10 @@ export function collection(_db: unknown, name: string): Ref { return { path: nam
 export function where(field: string, _operator: '==', value: unknown) { return { field, value } }
 export function limit(max: number) { return { max } }
 export function query(ref: Ref, ...constraints: Partial<Ref>[]): Ref { return Object.assign({}, ref, ...constraints) }
-export async function getDoc(ref: Ref) { return snapshot(getStore(), ref) }
+export async function getDoc(ref: Ref) {
+  if (localStorage.getItem('e2e-fail-read') === ref.path) throw new Error('Mock read failure')
+  return snapshot(getStore(), ref)
+}
 export const getDocFromServer = getDoc
 export async function getDocs(ref: Ref) {
   const store = getStore()
