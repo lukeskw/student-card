@@ -31,7 +31,7 @@ export default function StudentCard({
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1">
-            <p className="text-2xl font-black">SNE</p>
+            <p className="text-4xl font-black leading-none">SNE</p>
             <p className="text-[9px] leading-tight">
               Sociedade
               <br />
@@ -47,7 +47,7 @@ export default function StudentCard({
             <img
               src={s.photoData || s.photoUrl}
               alt="Foto do estudante"
-              className="h-36 w-28 shrink-0 rounded object-cover"
+              className="h-36 w-28 shrink-0 rounded border border-white object-cover"
             />
           )}
           <div className="min-w-0 text-xs leading-snug">
