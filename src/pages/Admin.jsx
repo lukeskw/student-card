@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { doc, getDoc } from 'firebase/firestore'
+import { doc, getDocFromServer } from 'firebase/firestore'
 import { db } from '../firebase'
 import { makeCode } from '../code'
 import { normalizeCpf } from '../identity'
+import { hasAdminRole } from '../roles'
 import { listStudents, migrateCpfIndex, createStudent, updateStudent, deleteStudentRecord } from '../services/students'
 import { preparePhoto } from '../photo'
 import useUser from '../hooks/useUser'
@@ -25,9 +26,9 @@ export default function Admin() {
   useEffect(() => {
     if (!user) return undefined
     let active = true
-    getDoc(doc(db, 'admins', user.uid)).then(async (snapshot) => {
+    getDocFromServer(doc(db, 'admins', user.uid)).then(async (snapshot) => {
       if (!active) return
-      if (!snapshot.exists()) { setAdmin({ uid: user.uid, allowed: false }); return }
+      if (!snapshot.exists() || !hasAdminRole(snapshot.data())) { setAdmin({ uid: user.uid, allowed: false }); return }
       setAdmin({ uid: user.uid, allowed: true })
       const entries = await listStudents()
       if (active) {
