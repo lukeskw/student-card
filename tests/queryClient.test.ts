@@ -17,7 +17,8 @@ test('keeps cache for the same user but clears it on sign-out or account change'
 })
 
 test('admin updates invalidate only the matching student and validation queries', async () => {
-  const { cardQueryKeys, invalidateCardQueries, CARD_CACHE_TIME } = await import('../src/utils/queryClient.ts')
+  const { cardQueryKeys, invalidateCardQueries, CARD_CACHE_TIME } =
+    await import('../src/utils/queryClient.ts')
   const client = new QueryClient()
   const target = { email: 'Student@Example.com', code: 'old-code', validationId: 'card-uuid' }
   const studentKey = cardQueryKeys.student('student@example.com', 'uid-a')
@@ -26,7 +27,15 @@ test('admin updates invalidate only the matching student and validation queries'
   const otherValidation = cardQueryKeys.validation('other-card')
   const previewKey = ['student-preview', 'card-uuid', 'admin-uid']
   const otherPreview = ['student-preview', 'other-card', 'admin-uid']
-  for (const key of [studentKey, otherStudent, validationKey, otherValidation, previewKey, otherPreview]) client.setQueryData(key, { value: true })
+  for (const key of [
+    studentKey,
+    otherStudent,
+    validationKey,
+    otherValidation,
+    previewKey,
+    otherPreview,
+  ])
+    client.setQueryData(key, { value: true })
 
   await invalidateCardQueries(client, target)
   expect(client.getQueryState(studentKey)?.isInvalidated).toBe(true)

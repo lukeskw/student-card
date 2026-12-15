@@ -1,16 +1,23 @@
-export interface MockUser { uid: string; email: string }
+export interface MockUser {
+  uid: string
+  email: string
+}
 export type MockDocument = Record<string, unknown>
 export type MockStore = Record<string, MockDocument>
 
 const storedUser = localStorage.getItem('e2e-current-user')
-export const auth: { currentUser: MockUser | null } = { currentUser: storedUser ? JSON.parse(storedUser) as MockUser : null }
+export const auth: { currentUser: MockUser | null } = {
+  currentUser: storedUser ? (JSON.parse(storedUser) as MockUser) : null,
+}
 export const db = {}
 const listeners = new Set<(user: MockUser | null) => void>()
 
 export function onAuthStateChanged(_auth: unknown, callback: (user: MockUser | null) => void) {
   listeners.add(callback)
   queueMicrotask(() => callback(auth.currentUser))
-  return () => { listeners.delete(callback) }
+  return () => {
+    listeners.delete(callback)
+  }
 }
 
 export async function signIn() {

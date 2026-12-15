@@ -2,9 +2,16 @@ import { expect, test } from 'vitest'
 import { studentSchema } from '../src/utils/studentSchema.ts'
 
 const student = {
-  email: ' PERSON@EXAMPLE.COM ', name: ' Student ', cpf: '123.456.789-01', cnh: '',
-  birthDate: '2000-01-01', institution: ' University ', course: 'Science',
-  level: 'Graduação', enrollment: '123', year: '2027',
+  email: ' PERSON@EXAMPLE.COM ',
+  name: ' Student ',
+  cpf: '123.456.789-01',
+  cnh: '',
+  birthDate: '2000-01-01',
+  institution: ' University ',
+  course: 'Science',
+  level: 'Graduação',
+  enrollment: '123',
+  year: '2027',
 }
 
 test('validates and normalizes student form input', () => {
